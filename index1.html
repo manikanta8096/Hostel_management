@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hostel Maintenance Portal</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: url("college_bg.jpg") no-repeat center center fixed;
+      background-size: cover;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 20px;
+      background: rgba(255, 255, 255, 0.8);
+      padding: 15px;
+      border-radius: 10px;
+    }
+    .page {
+      display: none;
+      padding: 20px;
+      background: rgba(255, 255, 255, 0.95);
+      border-radius: 8px;
+      max-width: 600px;
+      margin: auto;
+    }
+    .page.active { display: block; }
+    form { display: flex; flex-direction: column; }
+    form input, form button {
+      padding: 8px;
+      margin: 5px 0;
+    }
+    button { cursor: pointer; }
+    #complaint-list, #admin-complaint-list {
+      list-style: none;
+      padding: 0;
+    }
+    li {
+      background: url("card_bg.jpg") no-repeat center center;
+      background-size: cover;    /* makes the image fit the li */
+      color: #000;               /* keep text readable */
+      margin: 8px 0;
+      padding: 12px;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Hostel Maintenance Portal <span id="user-display"></span></h1>
+  </header>
+
+  <main>
+    <!-- Role Selection -->
+    <section id="role-page" class="page active">
+      <h2>Select Login</h2>
+      <button onclick="switchPage('login-page')">Student Login</button>
+      <button onclick="switchPage('admin-login-page')">Admin Login</button>
+    </section>
+
+    <!-- Student Login -->
+    <section id="login-page" class="page">
+      <h2>Student Login</h2>
+      <form id="login-form">
+        <input type="text" id="username" placeholder="Username" required>
+        <input type="password" id="password" placeholder="Password" required>
+        <button type="submit">Login</button>
+      </form>
+    </section>
+
+    <!-- Admin Login -->
+    <section id="admin-login-page" class="page">
+      <h2>Admin Login</h2>
+      <form id="admin-login-form">
+        <input type="text" id="admin-username" placeholder="Admin Username" required>
+        <input type="password" id="admin-password" placeholder="Password" required>
+        <button type="submit">Login</button>
+      </form>
+    </section>
+
+    <!-- Student Complaint Page -->
+    <section id="complaint-page" class="page">
+      <h2>File a Complaint</h2>
+      <form id="complaint-form">
+        <input type="text" id="subject" placeholder="Subject" required>
+        <input type="text" id="room" placeholder="Room Number" required>
+        <textarea id="description" placeholder="Description" rows="4" required></textarea>
+        <button type="submit">Submit Complaint</button>
+      </form>
+      <h3>Your Complaints</h3>
+      <ul id="complaint-list"></ul>
+    </section>
+
+    <!-- Admin Dashboard -->
+    <section id="admin-page" class="page">
+      <h2>Admin Dashboard</h2>
+      <h3>All Complaints</h3>
+      <ul id="admin-complaint-list"></ul>
+    </section>
+  </main>
+
+  <script>
+    const API_URL = "http://localhost:3000";
+    let currentUser = "";
+
+    // Switch page
+    function switchPage(id) {
+      document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+      document.getElementById(id).classList.add("active");
+    }
+
+    // Student Login
+    document.getElementById("login-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const u = document.getElementById("username").value;
+      const p = document.getElementById("password").value;
+      if (u === "student" && p === "1234") {
+        currentUser = u;
+        document.getElementById("user-display").textContent = `- Welcome, ${u}`;
+        switchPage("complaint-page");
+        loadStudentComplaints();
+      } else {
+        alert("Invalid Student credentials");
+      }
+    });
+
+    // Admin Login
+    document.getElementById("admin-login-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const u = document.getElementById("admin-username").value;
+      const p = document.getElementById("admin-password").value;
+      if (u === "admin" && p === "admin123") {
+        currentUser = "admin";
+        document.getElementById("user-display").textContent = `- Admin Dashboard`;
+        switchPage("admin-page");
+        loadAdminComplaints();
+      } else {
+        alert("Invalid Admin credentials");
+      }
+    });
+
+    // Submit Complaint
+    document.getElementById("complaint-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const subject = document.getElementById("subject").value;
+      const room = document.getElementById("room").value;
+      const description = document.getElementById("description").value;
+      try {
+        await fetch(`${API_URL}/complaints`, {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({ username: currentUser, subject, room, description })
+        });
+        alert("Complaint submitted!");
+        e.target.reset();
+        loadStudentComplaints();
+      } catch (err) { console.error(err); }
+    });
+
+    // Load student complaints
+    async function loadStudentComplaints() {
+      const res = await fetch(`${API_URL}/complaints`);
+      const complaints = await res.json();
+      const list = document.getElementById("complaint-list");
+      list.innerHTML = "";
+      complaints.filter(c => c.username === currentUser).forEach(c => {
+        list.innerHTML += `<li><b>${c.subject}</b> | Room: ${c.room} | Status: ${c.status}</li>`;
+      });
+    }
+
+    // Load admin complaints
+    async function loadAdminComplaints() {
+      const res = await fetch(`${API_URL}/complaints`);
+      const complaints = await res.json();
+      const list = document.getElementById("admin-complaint-list");
+      list.innerHTML = "";
+      complaints.forEach(c => {
+        list.innerHTML += `<li>ID:${c.id} | User:${c.username} | ${c.subject} | ${c.status}</li>`;
+      });
+    }
+  </script>
+</body>
+</html>
